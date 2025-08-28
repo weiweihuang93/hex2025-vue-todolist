@@ -1,5 +1,64 @@
 <script setup>
-import { computed, ref } from 'vue'
+import Swal from 'sweetalert2'
+import { computed, onMounted, ref } from 'vue'
+
+const username = ref('')
+
+// 登入登出狀態顯示
+const signStatus = ref(false)
+
+// 初始化載入
+onMounted(async () => {
+  const { value: name } = await Swal.fire({
+    title: '歡迎使用待辦清單',
+    input: 'text',
+    inputLabel: '請輸入你的名字',
+    inputPlaceholder: '例如：王小明',
+    confirmButtonText: '開始使用',
+    allowOutsideClick: false,
+    inputValidator: (value) => {
+      if (!value.trim()) {
+        return '名字不能為空！'
+      }
+    },
+  })
+  signStatus.value = true
+  username.value = name
+})
+
+// 登入
+const sign = async () => {
+  if (!signStatus.value) {
+    const { value: name } = await Swal.fire({
+      title: '歡迎使用待辦清單',
+      input: 'text',
+      inputLabel: '請輸入你的名字',
+      inputPlaceholder: '例如：王小明',
+      confirmButtonText: '開始使用',
+      allowOutsideClick: false,
+      inputValidator: (value) => {
+        if (!value.trim()) {
+          return '名字不能為空！'
+        }
+      },
+    })
+
+    signStatus.value = true
+    username.value = name
+  } else {
+    Swal.fire({
+      icon: 'success',
+      title: '登出成功',
+      text: '再見!',
+      timer: 2000,
+      showConfirmButton: false,
+      timerProgressBar: true,
+    })
+    signStatus.value = false
+    username.value = ''
+    todos.value = []
+  }
+}
 
 const todos = ref([])
 
@@ -7,18 +66,60 @@ const newTodo = ref('')
 
 // 新增代辦
 const addTodo = () => {
-  if (!newTodo.value.trim()) return
+  // 檢查是否登入
+  if (!signStatus.value) {
+    Swal.fire({
+      icon: 'warning',
+      title: '請先登入',
+      text: '登入後才能新增代辦',
+      confirmButtonText: '確定',
+    })
+    newTodo.value = ''
+    return
+  }
+
+  if (!newTodo.value.trim()) {
+    Swal.fire({
+      icon: 'warning',
+      title: '欄位未填寫',
+      text: '請確實填寫後再送出',
+      confirmButtonText: '確定',
+    })
+    return
+  }
   todos.value.push({
     id: new Date().getTime(),
     content: newTodo.value.trim(),
     status: false,
   })
   newTodo.value = ''
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: 'success',
+    title: '新增成功',
+    showConfirmButton: false,
+    timer: 1500,
+    customClass: {
+      popup: 'my-toast',
+    },
+  })
 }
 
 // 移除代辦
 const removeTodo = (todo_id) => {
   todos.value = todos.value.filter((todo) => todo.id !== todo_id)
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: 'success',
+    title: '刪除成功',
+    showConfirmButton: false,
+    timer: 1500,
+    customClass: {
+      popup: 'my-toast',
+    },
+  })
 }
 
 // 狀態頁籤切換功能
@@ -45,12 +146,16 @@ const totalUndone = computed(() => {
       <h1><a href="#">ONLINE TODO LIST</a></h1>
       <ul>
         <li class="todo_sm">
-          <a href="#"><span>王小明的代辦</span></a>
+          <a href="#"
+            ><span>{{ username || '○○○' }}的代辦</span></a
+          >
         </li>
-        <li><a href="#loginPage">登出</a></li>
+        <li>
+          <a @click.prevent="sign">{{ signStatus ? '登出' : '登入' }}</a>
+        </li>
       </ul>
     </nav>
-    <div class="conatiner todoListPage vhContainer">
+    <div class="container todoListPage vhContainer">
       <div class="todoList_Content">
         <div class="inputBox">
           <input
